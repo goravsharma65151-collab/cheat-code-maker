@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101014">
+<title>Gaming Video Maker</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1c1c24;--muted:#aaa;--accent:#7c5cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:system-ui,Arial,sans-serif}
+header{padding:18px 16px;text-align:center;background:#181820;position:sticky;top:0;z-index:2}
+h1{font-size:21px;margin:0}small,.muted{color:var(--muted)}
+main{max-width:900px;margin:auto;padding:14px}
+button,select,input{font:inherit}button{border:0;border-radius:10px;padding:12px 14px;background:var(--accent);color:white;font-weight:650}
+button.secondary{background:#343440}button.danger{background:#71353b}
+.home{min-height:65vh;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.home button{padding:18px;font-size:18px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.toolbar label{font-size:14px;color:var(--muted)}
+select,input[type=text],input[type=number]{background:#292933;color:white;border:1px solid #484854;border-radius:8px;padding:9px;min-width:0}
+.grid{display:grid;gap:8px}.tile{background:#22222b;border:1px solid #3d3d48;border-radius:9px;overflow:hidden;min-width:0}
+.photo{aspect-ratio:1/1;background:#30303a;display:flex;align-items:center;justify-content:center;position:relative}
+.photo img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;transform-origin:center center}
+.photo button{z-index:1;background:#454552dd}
+.code{display:block;width:100%;min-height:48px;position:relative;z-index:5;pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text;opacity:1;background:#292933!important;color:#fff!important;border:0!important;border-radius:0!important;text-align:center;font-weight:700;cursor:text}
+.tile-actions{display:flex;justify-content:center;padding:3px}
+.tile-actions button{font-size:11px;padding:5px 9px}
+#editor{display:none}.note{font-size:12px;color:#ffc977;line-height:1.5;margin:12px 0}
+#previewCanvas{width:100%;max-height:55vh;background:#000;object-fit:contain;border:1px solid #444;border-radius:10px}
+#status{font-size:13px;color:#b9e6c5}
+
+.settings{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#202029;padding:10px;border-radius:10px;margin:8px 0}
+.settings label{font-size:13px;color:#ddd}
+.settings input[type=color]{width:42px;height:34px;border:0;background:transparent;padding:0}
+.modal{position:fixed;inset:0;background:#000d;z-index:10;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-card{width:min(100%,480px);background:#202029;border:1px solid #555;border-radius:14px;padding:14px}
+.crop-stage{width:100%;aspect-ratio:1/1;background:#08080b;overflow:hidden;position:relative;border-radius:8px;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+.crop-stage img{pointer-events:none}
+.crop-stage img{max-width:none;max-height:none;position:absolute;transform-origin:center center}
+.range-row{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;margin:10px 0}
+.range-row input{width:100%}
+
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#191925">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cheat Code Maker">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-512.png">
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+  });
+}
+</script>
+</head>
+<body>
+<header><h1>🎮 Gaming Video Maker</h1><small>अपनी फोटो और गेम कोड वाली वीडियो बनाएं</small></header>
+<main>
+<section id="home" class="home">
+<p class="muted" style="text-align:center">वीडियो का प्रकार चुनें</p>
+<button onclick="start('short')">Short Video · 9:16</button>
+<button class="secondary" onclick="start('long')">Long Video · 16:9</button>
+</section>
+<section id="editor">
+<div class="toolbar">
+<button class="secondary" onclick="goHome()">← वापस</button>
+<strong id="kindLabel"></strong>
+</div>
+<div class="settings">
+<label>Background + Number पट्टी</label><input id="bgColor" type="color" value="#000000" title="Background and number strip color">
+<label>Number text</label><input id="textColor" type="color" value="#ffffff" title="Text color">
+</div>
+<div class="toolbar">
+<label>कॉलम</label><select id="cols" onchange="render()"><option>2</option><option>3</option><option selected>4</option><option>5</option></select>
+<label>दिखाने का तरीका</label><select id="mode"><option value="grid">सभी एक साथ</option><option value="scroll">ऊपर स्क्रॉल</option></select>
+</div>
+<div class="toolbar">
+<button onclick="addBlock()">＋ नया ब्लॉक</button>
+<button class="secondary" onclick="preview()">Preview</button>
+</div>
+<div id="blocks" class="grid"></div>
+<p class="note">हर ब्लॉक के + पर टैप करके Gallery से फोटो चुनें। नीचे अपना नंबर लिखें। फोटो बदलने के लिए “बदलें” दबाएं।</p>
+<div id="previewArea" style="display:none">
+<h3>वीडियो Preview</h3>
+<canvas id="previewCanvas" width="720" height="1280"></canvas>
+<div class="toolbar">
+<label>वीडियो अवधि (सेकंड)</label><input id="seconds" type="number" min="5" max="60" value="15" style="width:80px">
+<button onclick="recordVideo()">वीडियो रिकॉर्ड करें</button>
+</div>
+<p id="status"></p>
+<p class="note">फोटो पूरी स्क्रीन के ग्रिड में फिट होंगी और नंबर फोटो के नीचे अलग काली पट्टी पर दिखेंगे। अभी वीडियो WebM में सेव होगी; MP4 निर्यात अगला सुधार है।</p>
+</div>
+</section>
+<input id="filePicker" type="file" accept="image/*" hidden>
+</main>
+<div class="modal" id="cropModal">
+  <div class="modal-card">
+    <h3 style="margin:4px 0 10px">फोटो Adjust करें</h3>
+    <div class="crop-stage" id="cropStage"><img id="cropImage" alt="Crop preview"></div>
+    <div class="range-row"><label>Zoom</label><input id="zoomRange" type="range" min="0.1" max="3" step="0.01" value="1"></div>
+    <div class="range-row"><label>Left / Right</label><input id="panX" type="range" min="-100" max="100" value="0"></div>
+    <div class="range-row"><label>Up / Down</label><input id="panY" type="range" min="-100" max="100" value="0"></div>
+    <div class="toolbar"><button onclick="applyCrop()">लागू करें</button><button class="secondary" onclick="closeCrop()">रद्द करें</button></div>
+    <small class="muted">फोटो को एक उंगली से खींचकर जगह बदलें। दो उंगलियों से Pinch करके Zoom करें।</small>
+  </div>
+</div>
+<script>
+let kind='short',blocks=[],activeId=null,nextId=1;
+function start(k){kind=k;blocks=[];nextId=1;for(let i=0;i<20;i++)blocks.push({id:nextId++,src:'',code:'',zoom:1,panX:0,panY:0});document.getElementById('home').style.display='none';document.getElementById('editor').style.display='block';document.getElementById('kindLabel').textContent=k==='short'?'Short Video':'Long Video';document.getElementById('previewArea').style.display='none';render()}
+function goHome(){document.getElementById('editor').style.display='none';document.getElementById('home').style.display='flex'}
+function addBlock(){blocks.push({id:nextId++,src:'',code:'',zoom:1,panX:0,panY:0});render()}
+function choose(id){activeId=id;document.getElementById('filePicker').click()}
+document.getElementById('filePicker').addEventListener('change',e=>{
+  let f=e.target.files[0];if(!f)return;
+  let r=new FileReader();
+  r.onload=()=>{
+    let b=blocks.find(x=>x.id===activeId);if(!b)return;
+    b.src=r.result;b.zoom=1;b.panX=0;b.panY=0;
+    openCrop(b);
+    e.target.value='';
+  };
+  r.readAsDataURL(f);
+});
+let cropTarget=null;
+function openCrop(b){
+  cropTarget=b;
+  const img=document.getElementById('cropImage');
+  img.src=b.src;
+  document.getElementById('zoomRange').value=b.zoom||1;
+  document.getElementById('panX').value=b.panX||0;
+  document.getElementById('panY').value=b.panY||0;
+  document.getElementById('cropModal').style.display='flex';
+  updateCropPreview();
+}
+function updateCropPreview(){
+  if(!cropTarget)return;
+  const img=document.getElementById('cropImage');
+  const stage=document.querySelector('.crop-stage');
+  const z=Number(document.getElementById('zoomRange').value);
+  const x=Number(document.getElementById('panX').value);
+  const y=Number(document.getElementById('panY').value);
+  const sw=stage.clientWidth,sh=stage.clientHeight;
+  const nw=img.naturalWidth||1,nh=img.naturalHeight||1;
+  const base=Math.min(sw/nw,sh/nh);
+  img.style.width=(nw*base*z)+'px';img.style.height=(nh*base*z)+'px';
+  img.style.left=`calc(50% + ${x*sw/200}px)`;img.style.top=`calc(50% + ${y*sh/200}px)`;
+  img.style.transform='translate(-50%,-50%)';
+}
+['zoomRange','panX','panY'].forEach(id=>document.getElementById(id).addEventListener('input',updateCropPreview));
+
+// Touch / mouse gesture editing: drag with one pointer, pinch with two pointers.
+const cropStage=document.getElementById('cropStage');
+let activePointers=new Map(), dragStart=null, pinchStart=null;
+function pointerDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+cropStage.addEventListener('pointerdown',e=>{
+  e.preventDefault();cropStage.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size===1){
+    dragStart={x:e.clientX,y:e.clientY,panX:Number(document.getElementById('panX').value),panY:Number(document.getElementById('panY').value)};
+    pinchStart=null;
+  }else if(activePointers.size===2){
+    const pts=[...activePointers.values()];
+    pinchStart={distance:pointerDistance(pts[0],pts[1]),zoom:Number(document.getElementById('zoomRange').value)};
+    dragStart=null;
+  }
+});
+cropStage.addEventListener('pointermove',e=>{
+  if(!activePointers.has(e.pointerId))return;
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size===1 && dragStart){
+    const rect=cropStage.getBoundingClientRect();
+    const pt=activePointers.get(e.pointerId);
+    const dx=pt.x-dragStart.x,dy=pt.y-dragStart.y;
+    document.getElementById('panX').value=Math.max(-100,Math.min(100,dragStart.panX+dx/rect.width*200));
+    document.getElementById('panY').value=Math.max(-100,Math.min(100,dragStart.panY+dy/rect.height*200));
+    updateCropPreview();
+  }else if(activePointers.size===2 && pinchStart){
+    const pts=[...activePointers.values()];
+    const dist=pointerDistance(pts[0],pts[1]);
+    document.getElementById('zoomRange').value=Math.max(0.1,Math.min(3,pinchStart.zoom*dist/Math.max(1,pinchStart.distance)));
+    updateCropPreview();
+  }
+});
+function endCropPointer(e){
+  activePointers.delete(e.pointerId);
+  if(activePointers.size===1){
+    const [id,pt]=[...activePointers.entries()][0];
+    dragStart={x:pt.x,y:pt.y,panX:Number(document.getElementById('panX').value),panY:Number(document.getElementById('panY').value)};
+    pinchStart=null;
+  }else if(activePointers.size===0){dragStart=null;pinchStart=null;}
+  else if(activePointers.size===2){
+    const pts=[...activePointers.values()];
+    pinchStart={distance:pointerDistance(pts[0],pts[1]),zoom:Number(document.getElementById('zoomRange').value)};
+    dragStart=null;
+  }
+}
+cropStage.addEventListener('pointerup',endCropPointer);
+cropStage.addEventListener('pointercancel',endCropPointer);
+function applyCrop(){
+  if(cropTarget){
+    cropTarget.zoom=Number(document.getElementById('zoomRange').value);
+    cropTarget.panX=Number(document.getElementById('panX').value);
+    cropTarget.panY=Number(document.getElementById('panY').value);
+  }
+  closeCrop();render();
+}
+function closeCrop(){document.getElementById('cropModal').style.display='none';cropTarget=null;}
+
+function render(){let el=document.getElementById('blocks');el.style.gridTemplateColumns=`repeat(${document.getElementById('cols').value},minmax(0,1fr))`;el.innerHTML='';blocks.forEach(b=>{let t=document.createElement('div');t.className='tile';let p=document.createElement('div');p.className='photo';if(b.src){let im=document.createElement('img');im.src=b.src;im.style.transform=`scale(${b.zoom||1})`;p.append(im);let ch=document.createElement('button');ch.textContent='बदलें';ch.style.position='absolute';ch.style.bottom='5px';ch.onclick=()=>choose(b.id);p.append(ch);let adj=document.createElement('button');adj.textContent='Adjust';adj.style.position='absolute';adj.style.bottom='5px';adj.style.left='5px';adj.className='secondary';adj.onclick=()=>openCrop(b);p.append(adj)}else{let bt=document.createElement('button');bt.textContent='+ फोटो';bt.onclick=()=>choose(b.id);p.append(bt)}let inp=document.createElement('input');inp.className='code';inp.type='text';inp.inputMode='text';inp.autocomplete='off';inp.spellcheck=false;inp.disabled=false;inp.readOnly=false;inp.setAttribute('aria-label','नंबर लिखें');inp.placeholder='नंबर लिखें';inp.value=b.code;inp.oninput=()=>{b.code=inp.value};inp.addEventListener('click',e=>{e.stopPropagation();inp.focus()});inp.addEventListener('pointerdown',e=>{e.stopPropagation()});let acts=document.createElement('div');acts.className='tile-actions';let del=document.createElement('button');del.className='danger';del.textContent='ब्लॉक हटाएं';del.onclick=()=>{blocks=blocks.filter(x=>x.id!==b.id);render()};acts.append(del);t.append(p,inp,acts);el.append(t)})}
+function dimensions(){return kind==='short'?[720,1280]:[1280,720]}
+function color(id,fallback){return document.getElementById(id)?.value||fallback}
+['bgColor','textColor'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{}));
+function drawFrame(ctx,w,h,offset=0){
+  ctx.fillStyle=color('bgColor','#000000');ctx.fillRect(0,0,w,h);
+  const cols=Number(document.getElementById('cols').value);
+  const rows=Math.max(1,Math.ceil(blocks.length/cols));
+  const gap=Math.max(5,Math.round(Math.min(w,h)*0.008));
+  const mode=document.getElementById('mode').value;
+  // Grid mode fills the entire 9:16 / 16:9 frame. Scroll mode uses taller tiles.
+  const rowH = mode==='grid'
+    ? (h-gap*(rows+1))/rows
+    : Math.max(210, Math.round(w/cols*1.12));
+  const tileW=(w-gap*(cols+1))/cols;
+  // Keep every photo viewport square (1:1). In dense grids the square
+  // is centered within the available tile width; the number strip stays below.
+  const imageH=Math.max(1,Math.min(tileW,rowH*0.78));
+  const codeH=Math.max(1,rowH-imageH);
+  blocks.forEach((b,i)=>{
+    const r=Math.floor(i/cols),c=i%cols;
+    const x=gap+c*(tileW+gap),y=gap+r*(rowH+gap)-offset;
+    if(y+rowH<0 || y>h) return;
+    const squareX=x+(tileW-imageH)/2;
+    ctx.fillStyle='#24242a';ctx.fillRect(squareX,y,imageH,imageH);
+    const im=images.get(b.id);
+    if(im){
+      // Contain the complete photo inside a fixed 1:1 square. Zooming down
+      // shrinks only the photo; the square frame itself never changes size.
+      const scale=Math.min(imageH/im.width,imageH/im.height)*(b.zoom||1);
+      const iw=im.width*scale,ih=im.height*scale;
+      const dx=(b.panX||0)*imageH/200,dy=(b.panY||0)*imageH/200;
+      ctx.save();ctx.beginPath();ctx.rect(squareX,y,imageH,imageH);ctx.clip();
+      ctx.drawImage(im,squareX+(imageH-iw)/2+dx,y+(imageH-ih)/2+dy,iw,ih);ctx.restore();
+    }else{
+      ctx.fillStyle='#aaa';ctx.font=`${Math.max(14,tileW*.13)}px sans-serif`;
+      ctx.textAlign='center';ctx.fillText('+ फोटो',x+tileW/2,y+imageH/2);
+    }
+    // Number is always on its own black strip BELOW the image, never over the photo.
+    ctx.fillStyle=color('bgColor','#000000');ctx.fillRect(x,y+imageH,tileW,codeH);
+    ctx.fillStyle=color('textColor','#ffffff');ctx.font=`bold ${Math.max(15,Math.min(52,codeH*.62))}px sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(b.code||'',x+tileW/2,y+imageH+codeH/2,tileW-6);
+  });
+  return rows*(rowH+gap)+gap;
+}
+let images=new Map();
+async function loadImages(){images.clear();for(let b of blocks)if(b.src){let im=new Image();im.src=b.src;try{await im.decode();images.set(b.id,im)}catch(e){}}}
+async function preview(){await loadImages();let [w,h]=dimensions(),c=document.getElementById('previewCanvas');c.width=w;c.height=h;drawFrame(c.getContext('2d'),w,h);document.getElementById('previewArea').style.display='block';document.getElementById('status').textContent='Preview तैयार है।'}
+async function recordVideo(){
+  await preview();
+  const c=document.getElementById('previewCanvas'),ctx=c.getContext('2d');
+  if(!window.MediaRecorder || !c.captureStream){document.getElementById('status').textContent='इस ब्राउज़र में वीडियो रिकॉर्डिंग उपलब्ध नहीं है। Chrome में खोलकर कोशिश करें।';return}
+  const stream=c.captureStream(30);
+  const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+  const rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='gaming-video.webm';document.body.appendChild(a);a.click();a.remove();
+    document.getElementById('status').textContent='वीडियो डाउनलोड शुरू हो गया। Downloads फोल्डर में देखें।';
+    stream.getTracks().forEach(t=>t.stop());
+  };
+  const secs=Math.max(5,Math.min(60,Number(document.getElementById('seconds').value)||15));
+  const mode=document.getElementById('mode').value;
+  const total=drawFrame(ctx,c.width,c.height);
+  const maxScroll=Math.max(0,total-c.height);
+  const started=Date.now();
+  rec.start(500);
+  const timer=setInterval(()=>{
+    const elapsed=(Date.now()-started)/1000;
+    if(mode==='scroll'){
+      const offset=maxScroll*Math.min(1,elapsed/secs);
+      drawFrame(ctx,c.width,c.height,offset);
+    }else drawFrame(ctx,c.width,c.height);
+    if(elapsed>=secs){clearInterval(timer);rec.stop();}
+  },33);
+  document.getElementById('status').textContent='वीडियो बन रही है… इस पेज को खुला रखें।';
+}
+</script>
+</body></html>
